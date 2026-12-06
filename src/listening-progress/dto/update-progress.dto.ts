@@ -17,9 +17,4 @@ export class UpdateProgressDto {
   @IsInt()
   @Min(0)
   chapterIndex?: number;
-
-  @ApiPropertyOptional({ example: false, description: 'Whether playback has completed for the book' })
-  @IsOptional()
-  @IsBoolean()
-  completed?: boolean;
 }
