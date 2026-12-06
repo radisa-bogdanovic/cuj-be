@@ -1,23 +1,22 @@
-import { Column, CreateDateColumn, Entity, PrimaryColumn } from 'typeorm';
+import { Column, CreateDateColumn, Entity, PrimaryColumn } from "typeorm";
 
-@Entity('profiles')
+@Entity("profiles")
 export class Profile {
-  @PrimaryColumn('uuid')
+  @PrimaryColumn("uuid")
   id: string;
 
-  @Column({ nullable: true })
+  @Column({ type: "text", nullable: true })
   email: string | null;
 
-  @Column({ name: 'full_name', nullable: true })
+  @Column({ name: "full_name", type: "text", nullable: true })
   fullName: string | null;
 
-  @Column({ name: 'avatar_url', nullable: true })
+  @Column({ name: "avatar_url", type: "text", nullable: true })
   avatarUrl: string | null;
 
-  @Column({ type: 'jsonb', default: () => "'{}'::jsonb" })
+  @Column({ type: "jsonb", default: () => "'{}'::jsonb" })
   settings: Record<string, unknown>;
 
-  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
+  @CreateDateColumn({ name: "created_at", type: "timestamptz" })
   createdAt: Date;
-
 }

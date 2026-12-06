@@ -1,56 +1,56 @@
-import { Column, CreateDateColumn, Entity, OneToMany, PrimaryColumn } from 'typeorm';
-import { Chapter } from '../../chapters/entities/chapter.entity.js';
+import * as typeorm from "typeorm";
+import { Chapter } from "../../chapters/entities/chapter.entity.js";
 
-export type Genre = 'roman' | 'pripovetka' | 'poezija' | 'drama' | 'bajka' | 'podkast';
+export type Genre =
+  "roman" | "pripovetka" | "poezija" | "drama" | "bajka" | "podkast";
 
-@Entity('books')
+@typeorm.Entity("books")
 export class Book {
-  @PrimaryColumn({ type: 'text' })
+  @typeorm.PrimaryColumn({ type: "text" })
   id: string;
 
-  @Column({ type: 'text', default: 'audiobook' })
+  @typeorm.Column({ type: "text", default: "audiobook" })
   kind: string;
 
-  @Column()
+  @typeorm.Column({ type: "text" })
   title: string;
 
-  @Column()
+  @typeorm.Column({ type: "text" })
   author: string;
 
-  @Column({ type: 'int', nullable: true })
+  @typeorm.Column({ type: "int", nullable: true })
   year: number | null;
 
-  @Column({ type: 'text', default: 'roman' })
+  @typeorm.Column({ type: "text", default: "roman" })
   genre: Genre;
 
-  @Column({ nullable: true })
+  @typeorm.Column({ type: "text", nullable: true })
   narrator: string | null;
 
-  @Column({ type: 'text', nullable: true })
+  @typeorm.Column({ type: "text", nullable: true })
   description: string | null;
 
-  @Column({ name: 'cover_url', nullable: true })
+  @typeorm.Column({ name: "cover_url", type: "text", nullable: true })
   coverUrl: string | null;
 
-  @Column({ name: 'source_url', nullable: true })
+  @typeorm.Column({ name: "source_url", type: "text", nullable: true })
   sourceUrl: string | null;
 
-  @Column({ nullable: true })
+  @typeorm.Column({ type: "text", nullable: true })
   license: string | null;
 
-  @Column({ type: 'numeric', precision: 2, scale: 1, default: 0 })
+  @typeorm.Column({ type: "numeric", precision: 2, scale: 1, default: 0 })
   rating: string;
 
-  @Column({ type: 'int', default: 0 })
+  @typeorm.Column({ type: "int", default: 0 })
   plays: number;
 
-  @CreateDateColumn({ name: 'added_at', type: 'timestamptz' })
+  @typeorm.CreateDateColumn({ name: "added_at", type: "timestamptz" })
   addedAt: Date;
 
-  @Column({ type: 'boolean', default: true })
+  @typeorm.Column({ type: "boolean", default: true })
   published: boolean;
 
-  @OneToMany(() => Chapter, (chapter) => chapter.book)
-  chapters: Chapter[];
-
+  @typeorm.OneToMany(() => Chapter, (chapter) => chapter.book)
+  chapters: typeorm.Relation<Chapter[]>;
 }
