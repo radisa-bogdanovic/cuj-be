@@ -5,7 +5,8 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { ApiBearerAuth, ApiBody, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { In, Repository } from 'typeorm';
-import { SupabaseAuthGuard, type AuthenticatedRequest } from '../common/supabase-auth.guard.js';
+import { ConfigService } from '@nestjs/config';
+import { SupabaseAuthGuard, verifySupabaseAccessToken, type AuthenticatedRequest } from '../common/supabase-auth.guard.js';
 import { AdminCreateBookDto } from './dto/admin-create-book.dto.js';
 import { Book } from './entities/book.entity.js';
 import type { Genre } from './entities/book.entity.js';
@@ -22,6 +23,7 @@ export class BooksController {
     @InjectRepository(Book) private readonly books: Repository<Book>,
     @InjectRepository(Chapter) private readonly chapters: Repository<Chapter>,
     private readonly r2: R2Service,
+    private readonly config: ConfigService,
   ) {}
 
   @Get()
@@ -45,7 +47,7 @@ export class BooksController {
     return Promise.all(books.map((book) => toAngularBook(this.books.create({
       id: book.id, kind: book.kind, title: book.title, author: book.author, year: book.year,
       genre: book.genre, narrator: book.narrator, description: book.description, coverUrl: book.coverUrl,
-      sourceUrl: book.sourceUrl, license: book.license, rating: book.rating, plays: book.plays,
+      sourceUrl: book.sourceUrl, license: book.license, rating: book.rating, ratingCount: book.ratingCount, plays: book.plays,
       addedAt: book.addedAt, published: book.published, chapters: byBook.get(book.id) ?? [],
     }), this.r2)));
   }
@@ -61,7 +63,7 @@ export class BooksController {
     const available = this.books.create({
       id: book.id, kind: book.kind, title: book.title, author: book.author, year: book.year,
       genre: book.genre, narrator: book.narrator, description: book.description, coverUrl: book.coverUrl,
-      sourceUrl: book.sourceUrl, license: book.license, rating: book.rating, plays: book.plays,
+      sourceUrl: book.sourceUrl, license: book.license, rating: book.rating, ratingCount: book.ratingCount, plays: book.plays,
       addedAt: book.addedAt, published: book.published,
       chapters: chapters.filter((chapter) => !chapter.publishedAt || chapter.publishedAt <= new Date()),
     });
@@ -83,6 +85,80 @@ export class BooksController {
       audio_path: chapter.audioPath,
       audio_url: await this.r2.downloadUrlFor(chapter.audioPath),
     })));
+  }
+
+  @Get(':id/rating')
+  async getRating(@Param('id') id: string, @Req() request: AuthenticatedRequest) {
+    const book = await this.books.findOne({ where: { id, published: true } });
+    if (!book) throw new NotFoundException('Book not found');
+    const userId = await this.optionalUserId(request);
+    return this.ratingSummary(book, userId);
+  }
+
+  @Post(':id/rating')
+  @ApiBearerAuth()
+  @UseGuards(SupabaseAuthGuard)
+  async rateBook(
+    @Param('id') id: string,
+    @Body() body: Record<string, unknown>,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    const rating = Number(body['rating'] ?? NaN);
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+      throw new BadRequestException('Rating must be an integer between 1 and 5');
+    }
+    const book = await this.books.findOne({ where: { id, published: true } });
+    if (!book) throw new NotFoundException('Book not found');
+    await this.books.query(
+      `INSERT INTO public.book_ratings (user_id, book_id, rating, updated_at)
+       VALUES ($1, $2, $3, now())
+       ON CONFLICT (user_id, book_id) DO UPDATE SET rating = EXCLUDED.rating, updated_at = now()`,
+      [request.user.id, id, rating],
+    );
+    const fresh = await this.books.findOneBy({ id });
+    return this.ratingSummary(fresh ?? book, request.user.id, rating);
+  }
+
+  @Delete(':id/rating')
+  @ApiBearerAuth()
+  @UseGuards(SupabaseAuthGuard)
+  async removeRating(@Param('id') id: string, @Req() request: AuthenticatedRequest) {
+    const book = await this.books.findOne({ where: { id, published: true } });
+    if (!book) throw new NotFoundException('Book not found');
+    await this.books.query(
+      'DELETE FROM public.book_ratings WHERE user_id = $1 AND book_id = $2',
+      [request.user.id, id],
+    );
+    const fresh = await this.books.findOneBy({ id });
+    return this.ratingSummary(fresh ?? book, request.user.id, null);
+  }
+
+  private async optionalUserId(request: AuthenticatedRequest): Promise<string | undefined> {
+    const token = request.headers.authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
+    if (!token) return undefined;
+    const user = await verifySupabaseAccessToken(
+      token,
+      this.config.get<string>('auth.supabaseUrl') ?? '',
+      this.config.get<string>('auth.supabaseAnonKey') ?? '',
+    );
+    return user?.id;
+  }
+
+  private async ratingSummary(book: Book, userId?: string, knownUserRating?: number | null) {
+    let userRating = knownUserRating ?? null;
+    if (userId && userRating === null && knownUserRating === undefined) {
+      const rows = await this.books.query(
+        'SELECT rating FROM public.book_ratings WHERE book_id = $1 AND user_id = $2 LIMIT 1',
+        [book.id, userId],
+      );
+      userRating = rows.length ? Number(rows[0].rating) : null;
+    }
+    return {
+      book_id: book.id,
+      rating: Number(book.rating ?? 0),
+      ratingCount: Number(book.ratingCount ?? 0),
+      userRating: userId ? userRating : null,
+    };
   }
 
   @Post(':id/cover-upload-url')
@@ -242,6 +318,7 @@ async function toAngularBook(book: Book, r2: R2Service) {
     sourceUrl: book.sourceUrl ?? undefined,
     license: book.license ?? undefined,
     rating: Number(book.rating ?? 0),
+    ratingCount: Number(book.ratingCount ?? 0),
     plays: book.plays ?? 0,
     addedAt: book.addedAt instanceof Date ? book.addedAt.toISOString().slice(0, 10) : String(book.addedAt).slice(0, 10),
     chapters: await Promise.all(chapters.map(async (chapter) => ({

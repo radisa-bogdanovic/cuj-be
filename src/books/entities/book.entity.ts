@@ -42,6 +42,9 @@ export class Book {
   @typeorm.Column({ type: "numeric", precision: 2, scale: 1, default: 0 })
   rating: string;
 
+  @typeorm.Column({ name: "rating_count", type: "int", default: 0 })
+  ratingCount: number;
+
   @typeorm.Column({ type: "int", default: 0 })
   plays: number;
 
