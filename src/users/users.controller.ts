@@ -218,6 +218,7 @@ export class UsersController {
       : [];
     return Promise.all(books.map(async (book) => ({
       id: book.id,
+      kind: book.kind ?? 'audiobook',
       title: book.title,
       author: book.author,
       year: book.year ?? 0,

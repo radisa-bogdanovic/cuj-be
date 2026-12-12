@@ -294,7 +294,7 @@ export class BooksController {
 function validateBookDto(genre?: string, kind?: string, title?: string): { genre: string; kind: string } {
   const selectedGenre = genre ?? 'roman';
   const selectedKind = kind ?? 'audiobook';
-  if (!['roman', 'pripovetka', 'poezija', 'drama', 'bajka', 'podkast'].includes(selectedGenre)) {
+  if (!['roman', 'pripovetka', 'poezija', 'drama', 'bajka', 'basna'].includes(selectedGenre)) {
     throw new BadRequestException('Unsupported genre');
   }
   if (!['audiobook', 'podcast'].includes(selectedKind)) throw new BadRequestException('Unsupported book kind');
@@ -306,6 +306,7 @@ async function toAngularBook(book: Book, r2: R2Service) {
   const chapters = [...(book.chapters ?? [])].sort((a, b) => a.orderIndex - b.orderIndex);
   return {
     id: book.id,
+    kind: book.kind ?? 'audiobook',
     title: book.title,
     author: book.author,
     year: book.year ?? 0,

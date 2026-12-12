@@ -17,7 +17,7 @@ export class CreateBookDto {
   @ApiPropertyOptional({ description: 'Cover URL or R2 key' })
   @IsOptional()
   @IsString()
-  @MaxLength(255)
+  @MaxLength(2048)
   @IsUrl({ require_protocol: true }, { message: 'coverImageUrl must be an absolute URL' })
   coverImageUrl?: string;
 

@@ -18,8 +18,8 @@ export class AdminCreateBookDto {
   @MaxLength(255)
   author: string;
 
-  @ApiProperty({ enum: ['roman', 'pripovetka', 'poezija', 'drama', 'bajka', 'podkast'] })
-  @IsIn(['roman', 'pripovetka', 'poezija', 'drama', 'bajka', 'podkast'])
+  @ApiProperty({ enum: ['roman', 'pripovetka', 'poezija', 'drama', 'bajka', 'basna'] })
+  @IsIn(['roman', 'pripovetka', 'poezija', 'drama', 'bajka', 'basna'])
   genre: string;
 
   @ApiPropertyOptional({ example: 'audiobook', enum: ['audiobook', 'podcast'] })
@@ -48,7 +48,7 @@ export class AdminCreateBookDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
-  @MaxLength(255)
+  @MaxLength(2048)
   coverImageUrl?: string;
 
   @ApiPropertyOptional()

@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsNumber, IsOptional, Max, Min } from 'class-validator';
+import { IsBoolean, IsIn, IsNumber, IsOptional, Max, Min } from 'class-validator';
 
 export class UpdateSettingsDto {
   @ApiPropertyOptional()
@@ -32,4 +32,9 @@ export class UpdateSettingsDto {
   @Min(0)
   @Max(1)
   volume?: number;
+
+  @ApiPropertyOptional({ enum: ['blue', 'wine', 'forest', 'amber'] })
+  @IsOptional()
+  @IsIn(['blue', 'wine', 'forest', 'amber'])
+  theme?: string;
 }
