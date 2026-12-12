@@ -1,6 +1,6 @@
 import { ConfigService } from '@nestjs/config';
-import { R2Service } from './r2.service.js';
 import { ServiceUnavailableException } from '@nestjs/common';
+import { R2Service } from './r2.service.js';
 
 describe('R2Service key generation', () => {
   it('creates deterministic book-scoped upload key structure and public URLs', () => {

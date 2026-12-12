@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Delete, Param, UseGuards, Req, NotFoundException, BadRequestException, Body } from '@nestjs/common';
+import { Controller, Get, Post, Delete, Param, UseGuards, Req, NotFoundException, BadRequestException, Body, ServiceUnavailableException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ApiBearerAuth, ApiBody, ApiTags } from '@nestjs/swagger';
 import { In, Repository } from 'typeorm';
@@ -11,6 +11,7 @@ import { Chapter } from '../chapters/entities/chapter.entity.js';
 import { UpdateProgressDto } from '../listening-progress/dto/update-progress.dto.js';
 import { CreateProfileDto } from './dto/create-profile.dto.js';
 import { UpdateSettingsDto } from './dto/update-settings.dto.js';
+import { DataSource } from 'typeorm';
 
 @ApiTags('users')
 @ApiBearerAuth()
@@ -22,6 +23,7 @@ export class UsersController {
     @InjectRepository(Favorite) private readonly favorites: Repository<Favorite>,
     @InjectRepository(Book) private readonly books: Repository<Book>,
     private readonly r2: R2Service,
+    private readonly dataSource: DataSource,
   ) {}
 
   @Get('me')
@@ -84,22 +86,68 @@ export class UsersController {
   @ApiBearerAuth()
   @UseGuards(SupabaseAuthGuard)
   async getListeningHistory(@Req() request: AuthenticatedRequest) {
-    const rows = await this.books.query(
-      `SELECT p.book_id, b.title, p.chapter_idx, p.position_sec, p.completed, p.updated_at
-       FROM public.progress p
-       JOIN public.books b ON b.id = p.book_id
-       WHERE p.user_id = $1
-       ORDER BY p.updated_at DESC`,
-      [request.user.id],
-    ) as Array<{ book_id: string; title: string; chapter_idx: number; position_sec: number; completed: boolean; updated_at: Date }>;
-    return rows.map((row) => ({
-      book_id: row.book_id,
-      title: row.title,
-      chapter_idx: Number(row.chapter_idx),
-      position_sec: Number(row.position_sec),
-      completed: row.completed,
-      updated_at: row.updated_at,
-    }));
+    try {
+      return await this.dataSource.query(
+        `SELECT id, book_id, chapter_idx, started_at, ended_at, listened_seconds, completed
+         FROM public.listening_sessions
+         WHERE user_id = $1
+         ORDER BY started_at DESC
+         LIMIT 100`,
+        [request.user.id],
+      ) as Array<{ id: string; book_id: string; chapter_idx: number; started_at: Date; ended_at: Date | null; listened_seconds: number; completed: boolean }>;
+    } catch {
+      throw new ServiceUnavailableException('Listening history is not configured. Run supabase/listening-sessions.sql first.');
+    }
+  }
+
+  @Post('me/listening-sessions/start')
+  @ApiBearerAuth()
+  @UseGuards(SupabaseAuthGuard)
+  @ApiBody({ schema: { type: 'object', required: ['bookId', 'chapterIndex'], properties: { bookId: { type: 'string' }, chapterIndex: { type: 'integer', minimum: 0 } } } })
+  async startListeningSession(@Req() request: AuthenticatedRequest, @Body() body: { bookId: string; chapterIndex: number }) {
+    if (!body.bookId || !Number.isInteger(body.chapterIndex) || body.chapterIndex < 0) {
+      throw new BadRequestException('Valid bookId and chapterIndex are required');
+    }
+    if (!(await this.books.existsBy({ id: body.bookId, published: true }))) throw new NotFoundException('Book not found');
+    try {
+      const [session] = await this.dataSource.query(
+        `INSERT INTO public.listening_sessions (user_id, book_id, chapter_idx)
+         VALUES ($1, $2, $3)
+         RETURNING id, book_id, chapter_idx, started_at`,
+        [request.user.id, body.bookId, body.chapterIndex],
+      ) as Array<{ id: string; book_id: string; chapter_idx: number; started_at: Date }>;
+      return session;
+    } catch {
+      throw new ServiceUnavailableException('Listening history is not configured. Run supabase/listening-sessions.sql first.');
+    }
+  }
+
+  @Post('me/listening-sessions/:sessionId/finish')
+  @ApiBearerAuth()
+  @UseGuards(SupabaseAuthGuard)
+  @ApiBody({ schema: { type: 'object', required: ['listenedSeconds'], properties: { listenedSeconds: { type: 'integer', minimum: 0 }, completed: { type: 'boolean' } } } })
+  async finishListeningSession(
+    @Req() request: AuthenticatedRequest,
+    @Param('sessionId') sessionId: string,
+    @Body() body: { listenedSeconds: number; completed?: boolean },
+  ) {
+    if (!Number.isInteger(body.listenedSeconds) || body.listenedSeconds < 0) {
+      throw new BadRequestException('listenedSeconds must be a non-negative integer');
+    }
+    try {
+      const result = await this.dataSource.query(
+        `UPDATE public.listening_sessions
+         SET ended_at = now(), listened_seconds = $1, completed = $2
+         WHERE id = $3 AND user_id = $4
+         RETURNING id, ended_at, listened_seconds, completed`,
+        [body.listenedSeconds, body.completed ?? false, sessionId, request.user.id],
+      ) as Array<{ id: string; ended_at: Date; listened_seconds: number; completed: boolean }>;
+      if (!result.length) throw new NotFoundException('Listening session not found');
+      return result[0];
+    } catch (error) {
+      if (error instanceof NotFoundException) throw error;
+      throw new ServiceUnavailableException('Listening history is not configured. Run supabase/listening-sessions.sql first.');
+    }
   }
 
   @Get('me/settings')
