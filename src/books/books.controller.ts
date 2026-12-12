@@ -294,7 +294,7 @@ export class BooksController {
 function validateBookDto(genre?: string, kind?: string, title?: string): { genre: string; kind: string } {
   const selectedGenre = genre ?? 'roman';
   const selectedKind = kind ?? 'audiobook';
-  if (!['roman', 'pripovetka', 'poezija', 'drama', 'bajka', 'basna'].includes(selectedGenre)) {
+  if (!['roman', 'pripovetka', 'poezija', 'drama', 'bajka'].includes(selectedGenre)) {
     throw new BadRequestException('Unsupported genre');
   }
   if (!['audiobook', 'podcast'].includes(selectedKind)) throw new BadRequestException('Unsupported book kind');

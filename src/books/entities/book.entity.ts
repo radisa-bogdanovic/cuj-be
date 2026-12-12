@@ -2,7 +2,7 @@ import * as typeorm from "typeorm";
 import { Chapter } from "../../chapters/entities/chapter.entity.js";
 
 export type Genre =
-  "roman" | "pripovetka" | "poezija" | "drama" | "bajka" | "basna";
+  "roman" | "pripovetka" | "poezija" | "drama" | "bajka";
 
 @typeorm.Entity("books")
 export class Book {

@@ -18,8 +18,8 @@ export class AdminCreateBookDto {
   @MaxLength(255)
   author: string;
 
-  @ApiProperty({ enum: ['roman', 'pripovetka', 'poezija', 'drama', 'bajka', 'basna'] })
-  @IsIn(['roman', 'pripovetka', 'poezija', 'drama', 'bajka', 'basna'])
+  @ApiProperty({ enum: ['roman', 'pripovetka', 'poezija', 'drama', 'bajka'] })
+  @IsIn(['roman', 'pripovetka', 'poezija', 'drama', 'bajka'])
   genre: string;
 
   @ApiPropertyOptional({ example: 'audiobook', enum: ['audiobook', 'podcast'] })
