@@ -68,9 +68,9 @@ export class AdminCreateBookDto {
   @IsBoolean()
   published?: boolean;
 
-  @ApiPropertyOptional({ example: 'sport', enum: ['vesti-drustvo', 'biznis-tehnologija', 'sport', 'kultura', 'humor', 'istorija', 'zdravlje'] })
+  @ApiPropertyOptional({ example: 'sport', enum: ['vesti-drustvo', 'biznis-tehnologija', 'sport', 'kultura', 'humor', 'istorija', 'zdravlje', 'nauka', 'religija'] })
   @IsOptional()
-  @IsIn(['vesti-drustvo', 'biznis-tehnologija', 'sport', 'kultura', 'humor', 'istorija', 'zdravlje'])
+  @IsIn(['vesti-drustvo', 'biznis-tehnologija', 'sport', 'kultura', 'humor', 'istorija', 'zdravlje', 'nauka', 'religija'])
   category?: string;
 
   @ApiPropertyOptional({ example: 'strani', enum: ['domaci', 'strani'] })
