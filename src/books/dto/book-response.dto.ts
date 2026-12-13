@@ -29,6 +29,15 @@ export class BookResponseDto {
   @ApiProperty()
   genre: string;
 
+  @ApiProperty({ nullable: true })
+  category: string | null;
+
+  @ApiProperty({ nullable: true })
+  origin: string | null;
+
+  @ApiProperty({ nullable: true })
+  feedUrl: string | null;
+
   @ApiProperty()
   sourceUrl: string | null;
 
@@ -51,6 +60,9 @@ export class BookResponseDto {
     this.kind = book.kind;
     this.year = book.year;
     this.genre = book.genre;
+    this.category = book.category ?? null;
+    this.origin = book.origin ?? null;
+    this.feedUrl = book.feedUrl ?? null;
     this.sourceUrl = book.sourceUrl;
     this.license = book.license;
     this.isPublished = book.published;

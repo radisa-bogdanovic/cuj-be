@@ -28,6 +28,14 @@ export class Book {
   @typeorm.Column({ type: "text", nullable: true })
   category: string | null;
 
+  // Poreklo podkasta: domaci (sr/hr/bs/cg) ili strani; za audio-knjige je NULL.
+  @typeorm.Column({ type: "text", nullable: true })
+  origin: string | null;
+
+  // RSS adresa podkasta za online sync; za audio-knjige je NULL.
+  @typeorm.Column({ name: "feed_url", type: "text", nullable: true })
+  feedUrl: string | null;
+
   @typeorm.Column({ type: "text", nullable: true })
   narrator: string | null;
 

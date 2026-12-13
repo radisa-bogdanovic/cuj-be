@@ -55,6 +55,18 @@ export class CreateBookDto {
   @MaxLength(40)
   category?: string | null;
 
+  @ApiPropertyOptional({ example: 'strani', enum: ['domaci', 'strani'], description: 'Poreklo podkasta' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  origin?: string | null;
+
+  @ApiPropertyOptional({ description: 'RSS adresa podkasta za online sync' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2048)
+  feedUrl?: string | null;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsNumber()

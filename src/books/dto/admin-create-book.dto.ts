@@ -72,4 +72,14 @@ export class AdminCreateBookDto {
   @IsOptional()
   @IsIn(['vesti-drustvo', 'biznis-tehnologija', 'sport', 'kultura', 'humor', 'istorija', 'zdravlje'])
   category?: string;
+
+  @ApiPropertyOptional({ example: 'strani', enum: ['domaci', 'strani'] })
+  @IsOptional()
+  @IsIn(['domaci', 'strani'])
+  origin?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  feedUrl?: string;
 }
