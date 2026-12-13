@@ -46,7 +46,7 @@ export class BooksController {
     for (const chapter of visible) byBook.set(chapter.bookId, [...(byBook.get(chapter.bookId) ?? []), chapter]);
     return Promise.all(books.map((book) => toAngularBook(this.books.create({
       id: book.id, kind: book.kind, title: book.title, author: book.author, year: book.year,
-      genre: book.genre, narrator: book.narrator, description: book.description, coverUrl: book.coverUrl,
+      genre: book.genre, category: book.category ?? null, narrator: book.narrator, description: book.description, coverUrl: book.coverUrl,
       sourceUrl: book.sourceUrl, license: book.license, rating: book.rating, ratingCount: book.ratingCount, plays: book.plays,
       addedAt: book.addedAt, published: book.published, chapters: byBook.get(book.id) ?? [],
     }), this.r2)));
@@ -62,7 +62,7 @@ export class BooksController {
     });
     const available = this.books.create({
       id: book.id, kind: book.kind, title: book.title, author: book.author, year: book.year,
-      genre: book.genre, narrator: book.narrator, description: book.description, coverUrl: book.coverUrl,
+      genre: book.genre, category: book.category ?? null, narrator: book.narrator, description: book.description, coverUrl: book.coverUrl,
       sourceUrl: book.sourceUrl, license: book.license, rating: book.rating, ratingCount: book.ratingCount, plays: book.plays,
       addedAt: book.addedAt, published: book.published,
       chapters: chapters.filter((chapter) => !chapter.publishedAt || chapter.publishedAt <= new Date()),
@@ -131,6 +131,18 @@ export class BooksController {
     );
     const fresh = await this.books.findOneBy({ id });
     return this.ratingSummary(fresh ?? book, request.user.id, null);
+  }
+
+  // Brojač slušanja za „Najslušanije" — javan (i za anonimne slušaoce), bez prijave.
+  @Post(':id/play')
+  async registerPlay(@Param('id') id: string) {
+    try {
+      const rows = await this.books.query('SELECT public.increment_book_plays($1) AS plays', [id]);
+      return { plays: Number(rows[0]?.plays ?? 0) };
+    } catch (err) {
+      if ((err as { code?: string }).code === 'P0002') throw new NotFoundException('Book not found');
+      throw err;
+    }
   }
 
   private async optionalUserId(request: AuthenticatedRequest): Promise<string | undefined> {
@@ -216,6 +228,7 @@ export class BooksController {
       author: dto.author,
       year: dto.year ?? null,
       genre: dto.genre as Genre,
+      category: dto.category ?? null,
       narrator: dto.narrator ?? null,
       description: dto.description ?? null,
       coverUrl: dto.coverImageUrl ?? null,
@@ -256,6 +269,7 @@ export class BooksController {
       genre: validated.genre,
       ...(dto.narratorName !== undefined ? { narrator: dto.narratorName } : {}),
       ...(dto.description !== undefined ? { description: dto.description } : {}),
+      ...(dto.category !== undefined ? { category: dto.category ?? null } : {}),
       ...(dto.sourceUrl !== undefined ? { sourceUrl: dto.sourceUrl } : {}),
       ...(dto.license !== undefined ? { license: dto.license } : {}),
       ...(dto.published !== undefined ? { published: dto.published } : {}),
@@ -311,6 +325,7 @@ async function toAngularBook(book: Book, r2: R2Service) {
     author: book.author,
     year: book.year ?? 0,
       genre: book.genre,
+      category: book.category ?? null,
     narrator: book.narrator ?? '',
     description: book.description ?? '',
       coverUrl: book.coverUrl

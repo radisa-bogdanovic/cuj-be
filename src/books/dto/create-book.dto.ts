@@ -49,6 +49,12 @@ export class CreateBookDto {
   @MaxLength(40)
   genre?: string;
 
+  @ApiPropertyOptional({ example: 'sport', description: 'Kategorija podcasta; null briše kategoriju' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  category?: string | null;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsNumber()

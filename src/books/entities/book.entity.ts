@@ -24,6 +24,10 @@ export class Book {
   @typeorm.Column({ type: "text", default: "roman" })
   genre: Genre;
 
+  // Kategorija podcasta (vesti-drustvo, sport…); za audio-knjige je NULL — one koriste genre.
+  @typeorm.Column({ type: "text", nullable: true })
+  category: string | null;
+
   @typeorm.Column({ type: "text", nullable: true })
   narrator: string | null;
 
