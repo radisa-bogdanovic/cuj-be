@@ -61,6 +61,12 @@ export class CreateBookDto {
   @MaxLength(20)
   origin?: string | null;
 
+  @ApiPropertyOptional({ example: 'de', description: 'Jezik sadržaja (ISO kod). Frontend normalizuje (de-DE → de).' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  language?: string | null;
+
   @ApiPropertyOptional({ description: 'RSS adresa podkasta za online sync' })
   @IsOptional()
   @IsString()

@@ -78,6 +78,12 @@ export class AdminCreateBookDto {
   @IsIn(['domaci', 'strani'])
   origin?: string;
 
+  @ApiPropertyOptional({ example: 'de', description: 'Jezik sadržaja (ISO kod, npr. de, fr, es, ru)' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  language?: string;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()

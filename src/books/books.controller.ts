@@ -46,7 +46,7 @@ export class BooksController {
     for (const chapter of visible) byBook.set(chapter.bookId, [...(byBook.get(chapter.bookId) ?? []), chapter]);
     return Promise.all(books.map((book) => toAngularBook(this.books.create({
       id: book.id, kind: book.kind, title: book.title, author: book.author, year: book.year,
-      genre: book.genre, category: book.category ?? null, origin: book.origin ?? null, feedUrl: book.feedUrl ?? null, narrator: book.narrator, description: book.description, coverUrl: book.coverUrl,
+      genre: book.genre, category: book.category ?? null, origin: book.origin ?? null, language: book.language ?? null, feedUrl: book.feedUrl ?? null, narrator: book.narrator, description: book.description, coverUrl: book.coverUrl,
       sourceUrl: book.sourceUrl, license: book.license, rating: book.rating, ratingCount: book.ratingCount, plays: book.plays,
       addedAt: book.addedAt, published: book.published, chapters: byBook.get(book.id) ?? [],
     }), this.r2)));
@@ -62,7 +62,7 @@ export class BooksController {
     });
     const available = this.books.create({
       id: book.id, kind: book.kind, title: book.title, author: book.author, year: book.year,
-      genre: book.genre, category: book.category ?? null, origin: book.origin ?? null, feedUrl: book.feedUrl ?? null, narrator: book.narrator, description: book.description, coverUrl: book.coverUrl,
+      genre: book.genre, category: book.category ?? null, origin: book.origin ?? null, language: book.language ?? null, feedUrl: book.feedUrl ?? null, narrator: book.narrator, description: book.description, coverUrl: book.coverUrl,
       sourceUrl: book.sourceUrl, license: book.license, rating: book.rating, ratingCount: book.ratingCount, plays: book.plays,
       addedAt: book.addedAt, published: book.published,
       chapters: chapters.filter((chapter) => !chapter.publishedAt || chapter.publishedAt <= new Date()),
@@ -230,6 +230,7 @@ export class BooksController {
       genre: dto.genre as Genre,
       category: dto.category ?? null,
       origin: dto.origin ?? null,
+      language: dto.language ?? null,
       feedUrl: dto.feedUrl ?? null,
       narrator: dto.narrator ?? null,
       description: dto.description ?? null,
@@ -273,6 +274,7 @@ export class BooksController {
       ...(dto.description !== undefined ? { description: dto.description } : {}),
       ...(dto.category !== undefined ? { category: dto.category ?? null } : {}),
       ...(dto.origin !== undefined ? { origin: dto.origin ?? null } : {}),
+      ...(dto.language !== undefined ? { language: dto.language ?? null } : {}),
       ...(dto.feedUrl !== undefined ? { feedUrl: dto.feedUrl ?? null } : {}),
       ...(dto.sourceUrl !== undefined ? { sourceUrl: dto.sourceUrl } : {}),
       ...(dto.license !== undefined ? { license: dto.license } : {}),
@@ -331,6 +333,7 @@ async function toAngularBook(book: Book, r2: R2Service) {
       genre: book.genre,
       category: book.category ?? null,
       origin: book.origin ?? null,
+      language: book.language ?? null,
       feedUrl: book.feedUrl ?? null,
     narrator: book.narrator ?? '',
     description: book.description ?? '',

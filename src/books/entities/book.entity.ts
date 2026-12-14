@@ -32,6 +32,10 @@ export class Book {
   @typeorm.Column({ type: "text", nullable: true })
   origin: string | null;
 
+  // Jezik sadržaja (ISO kod: sr, en, de, fr, es, ru…); kod audio-knjiga je NULL.
+  @typeorm.Column({ type: "text", nullable: true })
+  language: string | null;
+
   // RSS adresa podkasta za online sync; za audio-knjige je NULL.
   @typeorm.Column({ name: "feed_url", type: "text", nullable: true })
   feedUrl: string | null;
