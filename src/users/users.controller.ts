@@ -175,6 +175,20 @@ export class UsersController {
     return (await this.profiles.save(profile)).settings;
   }
 
+  /**
+   * Nagoveštaj lokacije za predlog jezika sadržaja: država dolazi iz
+   * Cloudflare zaglavlja kad API radi iza njega; lokalno je obično null
+   * (frontend tada koristi vremensku zonu i jezik uređaja). IP se ne čuva.
+   */
+  @Get('me/locale-hint')
+  @ApiBearerAuth()
+  @UseGuards(SupabaseAuthGuard)
+  getLocaleHint(@Req() request: AuthenticatedRequest) {
+    const raw = request.headers['cf-ipcountry'];
+    const country = (Array.isArray(raw) ? raw[0] : raw)?.trim().toUpperCase() ?? '';
+    return { country: /^[A-Z]{2}$/.test(country) ? country : null, timezone: null };
+  }
+
   @Post('me/progress/:bookId')
   @ApiBody({ type: UpdateProgressDto })
   async upsertProgress(
