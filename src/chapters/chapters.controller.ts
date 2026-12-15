@@ -9,6 +9,7 @@ import { R2Service } from '../common/r2.service.js';
 import { UploadUrlDto } from '../common/dto/upload-url.dto.js';
 import { UpdateChapterDto } from './dto/update-chapter.dto.js';
 import { CreateChapterDto } from './dto/create-chapter.dto.js';
+import { BulkCreateChaptersDto } from './dto/bulk-create-chapters.dto.js';
 
 @ApiTags('chapters')
 @ApiBearerAuth()
@@ -39,6 +40,63 @@ export class ChaptersController {
     if (!(await this.ownsBook(bookId, request.user.id))) throw new ForbiddenException('Only the book owner can upload audio');
     if (!this.r2.isConfigured()) throw new BadRequestException('R2 is not configured; set R2 credentials first');
     return this.r2.getSignedBookAudioUploadUrl(bookId, body.contentType, body.fileName);
+  }
+
+  /**
+   * Skupni upis epizoda (uvoz podkasta): preskače epizode čija audio putanja
+   * već postoji kod ove knjige i novima dodeljuje redne brojeve iza najvećeg
+   * postojećeg — idempotentno i kad se isti paket pošalje ponovo.
+   */
+  @Post('bulk')
+  @ApiBody({ type: BulkCreateChaptersDto })
+  @ApiBearerAuth()
+  @UseGuards(SupabaseAuthGuard)
+  async createBulk(
+    @Param('bookId') bookId: string,
+    @Body() body: BulkCreateChaptersDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    const book = await this.books.findOneBy({ id: bookId });
+    if (!book) throw new NotFoundException('Book not found');
+    if (!(await this.ownsBook(bookId, request.user.id))) throw new ForbiddenException('Only the book owner can add chapters');
+    for (const dto of body.chapters) {
+      if (!dto.title.trim()) throw new BadRequestException('Chapter title cannot be empty');
+      if (dto.audioPath.startsWith('audio/') && !dto.audioPath.startsWith(`audio/${bookId}/`)) {
+        throw new BadRequestException('Audio files must be stored under this book ID');
+      }
+      if (dto.audioPath.startsWith('audio/') && !this.r2.isConfigured()) throw new BadRequestException('R2 is not configured');
+      if (!/^https?:\/\//i.test(dto.audioPath) && !/^(audio|covers)\/[a-zA-Z0-9._/-]+$/.test(dto.audioPath)) {
+        throw new BadRequestException('audioPath must be an HTTP URL or an R2 object key');
+      }
+    }
+    const existing = await this.chapters.find({
+      where: { bookId },
+      select: { audioPath: true, orderIndex: true },
+    });
+    const knownPaths = new Set(existing.map((c) => c.audioPath));
+    let nextIndex = existing.reduce((max, c) => Math.max(max, c.orderIndex + 1), 0);
+    const rows: { bookId: string; title: string; audioPath: string; durationSeconds: number; orderIndex: number }[] = [];
+    for (const dto of body.chapters) {
+      if (knownPaths.has(dto.audioPath)) continue;
+      knownPaths.add(dto.audioPath);
+      rows.push({
+        bookId,
+        title: dto.title,
+        audioPath: dto.audioPath,
+        durationSeconds: dto.durationSeconds ?? 0,
+        orderIndex: nextIndex++,
+      });
+    }
+    if (rows.length > 0) {
+      await this.chapters
+        .createQueryBuilder()
+        .insert()
+        .into(Chapter)
+        .values(rows)
+        .orIgnore()
+        .execute();
+    }
+    return { inserted: rows.length, skipped: body.chapters.length - rows.length, nextIndex };
   }
 
   @Post()
