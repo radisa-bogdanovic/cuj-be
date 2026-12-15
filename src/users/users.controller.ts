@@ -212,6 +212,20 @@ export class UsersController {
     return { user_id: request.user.id, book_id: bookId, chapter_idx: body.chapterIndex ?? 0, position_sec: body.currentTime };
   }
 
+  /** Obriši sačuvani napredak za jedan naslov sa naloga (korpa u „Nastavi sa
+   *  slušanjem“). Briše se samo red iz progress tabele — broj puštanja
+   *  naslova (plays) se ne dira. */
+  @Delete('me/progress/:bookId')
+  @ApiBearerAuth()
+  @UseGuards(SupabaseAuthGuard)
+  async deleteProgress(@Req() request: AuthenticatedRequest, @Param('bookId') bookId: string) {
+    await this.books.query(
+      'DELETE FROM public.progress WHERE user_id = $1 AND book_id = $2',
+      [request.user.id, bookId],
+    );
+    return { deleted: true };
+  }
+
   @Get('me/favorites')
   @ApiBearerAuth()
   @UseGuards(SupabaseAuthGuard)
