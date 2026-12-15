@@ -226,6 +226,94 @@ export class UsersController {
     return { deleted: true };
   }
 
+  /**
+   * Progres slušanja lokalne biblioteke (ll): fajlovi nikad ne idu na server,
+   * u bazu se čuva samo pozicija (sekunde) i osnovne informacije o fajlu/naslovu.
+   * Red je vezan za otisak fajla (chapter_key = ime|veličina), NE za books —
+   * lokalni naslovi ne postoje u tabeli books (zato FK ka books ovde nema,
+   * za razliku od tabele progress). Tabela: supabase/local-progress.sql.
+   */
+  @Get('me/local-progress')
+  @ApiBearerAuth()
+  @UseGuards(SupabaseAuthGuard)
+  async getMyLocalProgress(@Req() request: AuthenticatedRequest) {
+    try {
+      const rows = await this.books.query(
+        `SELECT chapter_key, chapter_idx, position_sec, duration_sec, title, chapter_title, completed, updated_at
+         FROM public.local_progress WHERE user_id = $1 ORDER BY updated_at DESC`,
+        [request.user.id],
+      ) as Array<{ chapter_key: string; chapter_idx: number; position_sec: number; duration_sec: number | null; title: string | null; chapter_title: string | null; completed: boolean; updated_at: Date }>;
+      return rows.map((row) => ({
+        chapter_key: row.chapter_key,
+        chapter_idx: Number(row.chapter_idx),
+        position_sec: Number(row.position_sec),
+        duration_sec: row.duration_sec === null ? null : Number(row.duration_sec),
+        title: row.title,
+        chapter_title: row.chapter_title,
+        completed: row.completed,
+        updated_at: row.updated_at,
+      }));
+    } catch {
+      throw new ServiceUnavailableException('Local progress is not configured. Run supabase/local-progress.sql first.');
+    }
+  }
+
+  @Post('me/local-progress')
+  @ApiBearerAuth()
+  @UseGuards(SupabaseAuthGuard)
+  @ApiBody({ schema: { type: 'object', required: ['chapterKey', 'currentTime'], properties: { chapterKey: { type: 'string' }, chapterIndex: { type: 'integer', minimum: 0 }, currentTime: { type: 'number', minimum: 0 }, durationSec: { type: 'number', minimum: 0 }, title: { type: 'string' }, chapterTitle: { type: 'string' }, completed: { type: 'boolean' } } } })
+  async upsertLocalProgress(
+    @Req() request: AuthenticatedRequest,
+    @Body() body: { chapterKey: string; chapterIndex?: number; currentTime: number; durationSec?: number | null; title?: string | null; chapterTitle?: string | null; completed?: boolean },
+  ) {
+    const chapterKey = typeof body?.chapterKey === 'string' ? body.chapterKey.trim() : '';
+    const chapterIndex = body?.chapterIndex ?? 0;
+    if (!chapterKey || chapterKey.length > 512) throw new BadRequestException('Invalid chapterKey');
+    if (!Number.isInteger(chapterIndex) || chapterIndex < 0) throw new BadRequestException('Invalid chapter index');
+    if (!Number.isFinite(body?.currentTime) || body.currentTime < 0) throw new BadRequestException('currentTime must be a non-negative number');
+    if (body.durationSec !== undefined && body.durationSec !== null && (!Number.isFinite(body.durationSec) || body.durationSec < 0)) {
+      throw new BadRequestException('Invalid durationSec');
+    }
+    const title = typeof body.title === 'string' ? body.title.slice(0, 500) : null;
+    const chapterTitle = typeof body.chapterTitle === 'string' ? body.chapterTitle.slice(0, 500) : null;
+    try {
+      await this.books.query(
+        `INSERT INTO public.local_progress (user_id, chapter_key, chapter_idx, position_sec, duration_sec, title, chapter_title, completed, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now())
+         ON CONFLICT (user_id, chapter_key) DO UPDATE SET
+           chapter_idx = excluded.chapter_idx,
+           position_sec = excluded.position_sec,
+           duration_sec = coalesce(excluded.duration_sec, public.local_progress.duration_sec),
+           title = coalesce(excluded.title, public.local_progress.title),
+           chapter_title = coalesce(excluded.chapter_title, public.local_progress.chapter_title),
+           completed = public.local_progress.completed OR excluded.completed,
+           updated_at = now()`,
+        [request.user.id, chapterKey, chapterIndex, body.currentTime, body.durationSec ?? null, title, chapterTitle, body.completed ?? false],
+      );
+    } catch {
+      throw new ServiceUnavailableException('Local progress is not configured. Run supabase/local-progress.sql first.');
+    }
+    return { chapter_key: chapterKey, chapter_idx: chapterIndex, position_sec: body.currentTime };
+  }
+
+  /** Obriši progres jednog lokalnog fajla (otisak iz URL-a stiže kodiran). */
+  @Delete('me/local-progress/:chapterKey')
+  @ApiBearerAuth()
+  @UseGuards(SupabaseAuthGuard)
+  async deleteLocalProgress(@Req() request: AuthenticatedRequest, @Param('chapterKey') chapterKey: string) {
+    const key = (chapterKey ?? '').trim();
+    if (!key || key.length > 512) throw new BadRequestException('Invalid chapterKey');
+    try {
+      await this.books.query(
+        'DELETE FROM public.local_progress WHERE user_id = $1 AND chapter_key = $2',
+        [request.user.id, key],
+      );
+    } catch {
+      throw new ServiceUnavailableException('Local progress is not configured. Run supabase/local-progress.sql first.');
+    }
+    return { deleted: true };
+  }
+
   @Get('me/favorites')
   @ApiBearerAuth()
   @UseGuards(SupabaseAuthGuard)
